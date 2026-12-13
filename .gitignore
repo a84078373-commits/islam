@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# Sheikh transcriber runtime
+sheikh_transcriber/temp_audio/
+sheikh_transcriber/output/
+*.mp3
+*.wav
+*.m4a
+*.webm
+*.opus
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Cursor / local
+.cursor/
+agent-tools/
+terminals/
+
+~$*
+*.tmp

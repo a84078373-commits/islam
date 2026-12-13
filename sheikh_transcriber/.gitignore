@@ -1,0 +1,9 @@
+temp_audio/
+output/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.mp3
+*.wav
+*.m4a
