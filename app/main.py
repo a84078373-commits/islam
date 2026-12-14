@@ -252,10 +252,12 @@ PAGE = r"""
           </div>
         </form>
         <div class="warn">
-          <b>مهم:</b> على Render رابط يوتيوب <u>لن يعمل حالياً</u> (حظر يوتيوب للسيرفرات السحابية).
-          استخدم تبويب <b>رفع ملف</b>، أو على جهازك نفّذ:<br>
-          <code>python transcribe_one.py "ذاكر نايك" "رابط_الفيديو"</code>
-          داخل مجلد <code>sheikh_transcriber</code>
+          <b>استخراج الصوت على Render:</b> النظام يحاول Piped ثم yt-dlp.
+          لرفع نسبة النجاح أضف في Render:
+          Secret File باسم <code>cookies.txt</code> ومتغير
+          <code>YOUTUBE_COOKIES_FILE=/etc/secrets/cookies.txt</code>
+          (أو اضبط <code>COBALT_API_URL</code> لنسخة Cobalt خاصة).
+          للفيديو الواحد الصق رابط <code>youtu.be</code> مباشرة.
         </div>
       </div>
 
@@ -314,9 +316,10 @@ PAGE = r"""
                   : item.status === 'failed' ? `<span class="fail">فشل: ${escapeHtml(item.error || '')}</span>`
                   : '<span>جاري المعالجة...</span>';
         const link = item.url ? ` · <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">رابط</a>` : '';
+        const method = item.method ? ` · طريقة الاستخراج: ${escapeHtml(item.method)}` : '';
         const summary = item.summary ? `<div class="summary"><b>الملخص:</b><br>${escapeHtml(item.summary)}</div>` : '';
         const full = item.full_text ? `<details><summary>عرض التفريغ الكامل</summary><div class="summary">${escapeHtml(item.full_text)}</div></details>` : '';
-        return `<div class="item"><h3>${escapeHtml(item.title || '')}</h3><div class="meta">${st}${link}</div>${summary}${full}</div>`;
+        return `<div class="item"><h3>${escapeHtml(item.title || '')}</h3><div class="meta">${st}${link}${method}</div>${summary}${full}</div>`;
       }).join('');
     }
 
