@@ -85,7 +85,10 @@ def main() -> int:
     except Exception as e:
         print("خطأ:", e)
         traceback.print_exc()
-        print("\nإن ظهر bot/player response: افتح يوتيوب في Chrome وسجّل دخولك ثم أعد المحاولة.")
+        print("\nحلول سريعة:")
+        print("1) أغلق Google Chrome بالكامل (من Task Manager أيضاً) ثم أعد الأمر.")
+        print("2) أو ضع في config.py: COOKIES_FROM_BROWSER = \"\" ثم أعد المحاولة.")
+        print("3) أو صدّر cookies.txt من متصفحك وضع مساره في COOKIES_FILE.")
         return 1
 
 

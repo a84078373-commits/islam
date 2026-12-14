@@ -33,12 +33,16 @@ DELETE_AUDIO_AFTER_TRANSCRIBE = True
 # صيغة الصوت المستخرج
 AUDIO_FORMAT = "mp3"
 
-# كوكيز يوتيوب لتجاوز حظر البوت (موصى به على ويندوز)
-# أمثلة: "chrome" أو "edge" أو "firefox" أو اتركه فارغاً
+# كوكيز يوتيوب لتجاوز حظر البوت
+# أمثلة: "chrome" أو "edge" أو "firefox"
+# مهم: إذا كان المتصفح مفتوحاً قد يفشل نسخ الكوكيز — الأداة ستحاول تلقائياً بدون كوكيز
 COOKIES_FROM_BROWSER = "chrome"
 
-# أو مسار ملف cookies.txt إن وجد
+# أو مسار ملف cookies.txt إن وجد (أولوية أعلى من المتصفح)
 COOKIES_FILE = ""
+
+# إن فشل قراءة كوكيز المتصفح: أعد المحاولة بدون كوكيز
+COOKIES_FALLBACK_NO_COOKIES = True
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 TEMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
