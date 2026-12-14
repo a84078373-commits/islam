@@ -23,6 +23,7 @@ WHISPER_MODEL = os.getenv("WHISPER_MODEL", "tiny")
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
 YOUTUBE_COOKIES_FILE = os.getenv("YOUTUBE_COOKIES_FILE", "").strip()
+ON_RENDER = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
 
 _model: WhisperModel | None = None
 
@@ -119,6 +120,14 @@ def list_videos(url: str, max_videos: int = 3) -> list[dict[str, Any]]:
     يرجع قائمة فيديوهات.
     لرابط فيديو واحد: يعتمد على ID مباشرة حتى لو فشل جلب العنوان.
     """
+    if ON_RENDER and not YOUTUBE_COOKIES_FILE:
+        raise PipelineError(
+            "يوتيوب لا يعمل على Render حالياً (حظر bot / فشل player response). "
+            "الحل السريع: افتح تبويب «رفع ملف» وارفع mp3/mp4 من جهازك، "
+            "أو فرّغ محلياً بهذا الأمر داخل مجلد sheikh_transcriber:\n"
+            "python transcribe_one.py \"ذاكر نايك\" \"رابط_اليوتيوب\""
+        )
+
     url = url.strip()
     single_id = extract_youtube_id(url)
     clean = clean_youtube_url(url)

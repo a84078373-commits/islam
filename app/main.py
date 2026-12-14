@@ -131,8 +131,10 @@ PAGE = r"""
           </div>
         </form>
         <div class="warn">
-          يوتيوب غالباً يحجب سيرفرات Render (رسالة bot). إن فشل الرابط استخدم تبويب <b>رفع ملف</b>
-          أو شغّل الأداة المحلية <code>sheikh_transcriber</code>.
+          <b>مهم:</b> على Render رابط يوتيوب <u>لن يعمل حالياً</u> (حظر يوتيوب للسيرفرات السحابية).
+          استخدم تبويب <b>رفع ملف</b>، أو على جهازك نفّذ:<br>
+          <code>python transcribe_one.py "ذاكر نايك" "رابط_الفيديو"</code>
+          داخل مجلد <code>sheikh_transcriber</code>
         </div>
       </div>
 
