@@ -33,22 +33,40 @@ python main.py
 2. خارج النطاق → توجيه مهذب + تذكرة لداعية  
 3. تمكين شبكة الدعاة، لا استبدال العلماء المحليين  
 
+## الواجهة الآن
+
+الصفحة الرئيسية فيها:
+- إدخال اسم الشيخ
+- إدخال رابط يوتيوب
+- زر بدء التفريغ
+- عرض الملخصات والتفريغ الكامل على نفس الصفحة
+
 ## نشر Render (Web Service)
 
-في شاشة New Web Service استخدم:
+لأن التفريغ يحتاج `ffmpeg`، الأفضل نشر **Docker**:
 
 | الحقل | القيمة |
 |---|---|
-| Language | Python 3 |
+| Runtime / Language | **Docker** |
 | Branch | `main` |
-| Root Directory | *(اتركه فارغ)* |
+| Dockerfile Path | `./Dockerfile` |
+| Plan | Starter أو أعلى إن أمكن (Free قد يبطئ/يفشل) |
+
+لو بقيت على Python 3 بدون Docker:
+
+| الحقل | القيمة |
+|---|---|
 | **Build Command** | `pip install -r requirements.txt` |
 | **Start Command** | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Plan | Free أو Starter |
 
-بعد النشر افتح الرابط ثم جرّب `/health`.
+> ملاحظة: بدون Docker قد يفشل تنزيل الصوت إن لم يتوفر ffmpeg على السيرفر.
 
-> أداة Whisper للتفريغ **ليست** للتشغيل على Render المجاني — شغّلوها محلياً من `sheikh_transcriber/`.
+للكميات الكبيرة (قنوات بمئات المحاضرات) استخدم الأداة المحلية:
+
+```bat
+cd sheikh_transcriber
+run.bat
+```
 
 ## ملاحظة قانونية
 

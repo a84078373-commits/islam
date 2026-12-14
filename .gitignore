@@ -10,6 +10,7 @@ venv/
 # Sheikh transcriber runtime
 sheikh_transcriber/temp_audio/
 sheikh_transcriber/output/
+web_data/
 *.mp3
 *.wav
 *.m4a
