@@ -21,13 +21,17 @@ PIPED_API_BASES = [
     for x in os.getenv(
         "PIPED_API_BASES",
         "https://pipedapi.kavin.rocks,"
-        "https://pipedapi.adminforge.de,"
-        "https://pipedapi.reallyaweso.me,"
-        "https://api.piped.private.coffee,"
-        "https://pipedapi.ducks.party",
+        "https://pipedapi.ducks.party,"
+        "https://pipedapi.reallyaweso.me",
     ).split(",")
     if x.strip()
 ]
+# إن كان تنزيل الصوت غالباً محظوراً: تخطَّ Piped/yt-dlp بسرعة واترك pipeline للكابشنز
+SKIP_SLOW_AUDIO = os.getenv("YOUTUBE_SKIP_SLOW_AUDIO", "1").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
 
 
 class AudioFetchError(Exception):
@@ -83,7 +87,7 @@ def fetch_via_piped(video_id: str, dest: Path) -> tuple[Path, str]:
     for base in PIPED_API_BASES:
         api = f"{base.rstrip('/')}/streams/{video_id}"
         try:
-            with httpx.Client(timeout=25.0, follow_redirects=True) as client:
+            with httpx.Client(timeout=8.0, follow_redirects=True) as client:
                 res = client.get(api, headers={"User-Agent": "Mozilla/5.0"})
                 if res.status_code >= 400:
                     errors.append(f"{base}: HTTP {res.status_code}")
@@ -147,14 +151,15 @@ def fetch_via_cobalt(youtube_url: str, dest: Path) -> tuple[Path, str]:
     return out, str(title)
 
 
-def fetch_via_ytdlp(youtube_url: str, dest_dir: Path, title_hint: str) -> tuple[Path, str]:
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    outtmpl = str(dest_dir / f"{sanitize(title_hint)}.%(ext)s")
-    opts: dict[str, Any] = {
+def _ytdlp_base_opts(outtmpl: str) -> dict[str, Any]:
+    return {
         "format": "bestaudio/best",
         "outtmpl": outtmpl,
         "quiet": True,
         "noplaylist": True,
+        "socket_timeout": 20,
+        "retries": 1,
+        "fragment_retries": 1,
         "extractor_args": {"youtube": {"player_client": ["android", "ios", "tv", "web"]}},
         "postprocessors": [
             {
@@ -164,21 +169,72 @@ def fetch_via_ytdlp(youtube_url: str, dest_dir: Path, title_hint: str) -> tuple[
             }
         ],
     }
+
+
+def _ytdlp_client_opts(outtmpl: str, clients: list[str]) -> dict[str, Any]:
+    o = _ytdlp_base_opts(outtmpl)
+    o["extractor_args"] = {"youtube": {"player_client": clients}}
+    return o
+
+
+def fetch_via_ytdlp(youtube_url: str, dest_dir: Path, title_hint: str) -> tuple[Path, str]:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    outtmpl = str(dest_dir / f"{sanitize(title_hint)}.%(ext)s")
+    clean = clean_youtube_url(youtube_url)
+    attempts: list[dict[str, Any]] = []
+
+    # 1) ملف كوكيز صريح إن وُجد (أفضل من قفل Chrome)
     if YOUTUBE_COOKIES_FILE and Path(YOUTUBE_COOKIES_FILE).exists():
-        opts["cookiefile"] = YOUTUBE_COOKIES_FILE
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(clean_youtube_url(youtube_url), download=True)
-        title = (info or {}).get("title") or title_hint
-    matches = list(dest_dir.glob("*.mp3")) + list(dest_dir.glob("*.m4a")) + list(dest_dir.glob("*.webm"))
-    if not matches:
-        raise AudioFetchError("yt-dlp لم يُنتج ملف صوت")
-    return matches[0], str(title)
+        o = _ytdlp_client_opts(outtmpl, ["tv", "mweb", "android", "ios"])
+        o["cookiefile"] = YOUTUBE_COOKIES_FILE
+        attempts.append(o)
+
+    # 2) بدون كوكيز — محاولة قصيرة (SABR غالباً يفشل → ننتقل للكابشنز)
+    if SKIP_SLOW_AUDIO:
+        attempts.append(_ytdlp_client_opts(outtmpl, ["tv", "mweb"]))
+    else:
+        attempts.append(_ytdlp_client_opts(outtmpl, ["tv", "mweb", "web_safari"]))
+        attempts.append(_ytdlp_client_opts(outtmpl, ["android", "ios"]))
+
+    # 3) كوكيز من المتصفح — فقط إن طُلب صراحةً (Chrome المفتوح يسبب Errno 22)
+    if os.getenv("YOUTUBE_COOKIES_FROM_BROWSER", "").strip().lower() in {"1", "true", "yes"}:
+        for browser in ("edge", "firefox", "chrome"):
+            o = _ytdlp_client_opts(outtmpl, ["tv", "mweb", "android"])
+            o["cookiesfrombrowser"] = (browser,)
+            attempts.append(o)
+
+    last_err: Exception | None = None
+    for opts in attempts:
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(clean, download=True)
+                title = (info or {}).get("title") or title_hint
+            matches = (
+                list(dest_dir.glob("*.mp3"))
+                + list(dest_dir.glob("*.m4a"))
+                + list(dest_dir.glob("*.webm"))
+            )
+            if matches:
+                return matches[0], str(title)
+            last_err = AudioFetchError("yt-dlp لم يُنتج ملف صوت")
+        except Exception as e:
+            msg = str(e)
+            # قفل قاعدة كوكيز Chrome شائع على Windows
+            if "Errno 22" in msg or "Could not copy" in msg or "unable to load cookies" in msg.lower():
+                last_err = AudioFetchError(
+                    "كوكيز المتصفح مقفلة (أغلق Chrome/Edge بالكامل أو صدّر cookies.txt)"
+                )
+            else:
+                last_err = e
+            continue
+    raise AudioFetchError(f"yt-dlp فشل: {last_err}")
 
 
 def fetch_youtube_audio(youtube_url: str, work_dir: Path) -> tuple[Path, str, str]:
     """
     يرجع: (مسار الملف, العنوان, الطريقة المستخدمة)
     الترتيب: Cobalt (إن ضُبط) → Piped → yt-dlp (+cookies إن وجدت)
+    عند YOUTUBE_SKIP_SLOW_AUDIO=1 (افتراضي): محاولة yt-dlp واحدة قصيرة ثم فشل سريع → كابشنز.
     """
     work_dir.mkdir(parents=True, exist_ok=True)
     vid = extract_youtube_id(youtube_url)
@@ -195,22 +251,29 @@ def fetch_youtube_audio(youtube_url: str, work_dir: Path) -> tuple[Path, str, st
         except Exception as e:
             errors.append(f"cobalt: {e}")
 
-    try:
-        path, title = fetch_via_piped(vid, dest)
-        return path, title, "piped"
-    except Exception as e:
-        errors.append(f"piped: {e}")
+    if not SKIP_SLOW_AUDIO:
+        try:
+            path, title = fetch_via_piped(vid, dest)
+            return path, title, "piped"
+        except Exception as e:
+            errors.append(f"piped: {e}")
 
-    try:
-        path, title = fetch_via_ytdlp(clean, work_dir, f"youtube_{vid}")
-        return path, title, "yt-dlp"
-    except Exception as e:
-        errors.append(f"yt-dlp: {e}")
+    # مع الكوكيز فقط نُصرّ على الصوت؛ وإلا إن SKIP_SLOW_AUDIO نترك بسرعة للكابشنز
+    force_audio = bool(YOUTUBE_COOKIES_FILE and Path(YOUTUBE_COOKIES_FILE).exists()) or (
+        os.getenv("YOUTUBE_FORCE_AUDIO", "").strip().lower() in {"1", "true", "yes"}
+    )
+    if force_audio or not SKIP_SLOW_AUDIO:
+        try:
+            path, title = fetch_via_ytdlp(clean, work_dir, f"youtube_{vid}")
+            return path, title, "yt-dlp"
+        except Exception as e:
+            errors.append(f"yt-dlp: {e}")
+    else:
+        errors.append("yt-dlp: skipped (YOUTUBE_SKIP_SLOW_AUDIO=1 → captions fallback)")
 
     tip = (
-        "تعذر استخراج الصوت على السيرفر. "
-        "على Render أضف Secret File للكوكيز (YOUTUBE_COOKIES_FILE)، "
-        "أو اضبط COBALT_API_URL لنسخة Cobalt خاصة بك، "
-        "أو استخدم تبويب رفع ملف."
+        "تعذر تنزيل الصوت من يوتيوب (حظر بوت / كوكيز / SABR). "
+        "سيُحاول النظام الكابشنز تلقائياً؛ أو ارفع الملف من Upload File / "
+        "أو صدّر cookies.txt وضبط YOUTUBE_COOKIES_FILE."
     )
     raise AudioFetchError(tip + " | " + " || ".join(errors)[:500])

@@ -17,6 +17,11 @@ web_data/
 *.webm
 *.opus
 
+# Large local transcript corpora (keep off GitHub)
+transcripts_download/
+cookies.txt
+**/cookies.txt
+
 # OS / IDE
 .DS_Store
 Thumbs.db
